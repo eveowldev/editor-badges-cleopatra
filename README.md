@@ -1,23 +1,22 @@
 # Editor de Badges by Cleópatra
 
-Editor de badges Twitch executado inteiramente no navegador, sem servidor ou dependências externas.
+Editor de badges Twitch executado no navegador, sem servidor ou dependências externas.
 
-## Recursos
+## Uso
 
-- Estrela transparente incluída no HTML.
-- Importação de imagens e remoção de fundo pelas bordas.
-- Paleta vazia, com cores sólidas e mesclas de até três tons.
-- Direção da mescla, brilho, tamanho e seleção de matiz ajustáveis.
-- Exportação individual ou em lote em ZIP, com PNGs de 18 × 18, 36 × 36 e 72 × 72 px.
+1. Adicione uma imagem PNG, JPG ou WebP pelo botão ou arraste para a área de imagem.
+2. Ajuste o tamanho e, se necessário, ative a remoção de fundo pelas bordas.
+3. Adicione cores sólidas ou mesclas de até três tons. Ajuste a matiz original, a faixa de cor e a direção da mescla.
+4. Selecione uma variação para baixar individualmente ou baixe todas em ZIP.
 
-## Uso local
+Cada variação contém PNGs de 18 × 18, 36 × 36 e 72 × 72 px. Para preservar a transparência, prefira um PNG transparente. As imagens são processadas no navegador.
 
-Abra `index.html` no Chrome ou Edge. Adicione cores ou mesclas, selecione uma variação ou baixe todas em ZIP. As imagens importadas são processadas localmente.
+O painel foi organizado para telas desktop, incluindo 1920 × 1080. A lista de variações e a paleta rolam internamente quando o conteúdo cresce.
 
 ## Netlify
 
-Importe este repositório pelo painel do Netlify. A configuração em `netlify.toml` publica a raiz do projeto. Não há comando de build nem instalação de dependências.
+Importe o repositório no Netlify. O arquivo `netlify.toml` publica a raiz, sem comando de build.
 
 ## Twitch
 
-Confira o limite de tamanho e os requisitos de transparência antes de enviar os PNGs. Consulte o [guia oficial de badges de inscritos](https://help.twitch.tv/articles/en_US/Knowledge/subscriber-badge-guide).
+Confira os requisitos de transparência e tamanho no [guia oficial de badges de inscritos](https://help.twitch.tv/articles/en_US/Knowledge/subscriber-badge-guide).
