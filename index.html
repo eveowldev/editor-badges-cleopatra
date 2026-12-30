@@ -38,7 +38,7 @@ header{flex:none;padding:0 2px 12px}header h1{font-size:26px}header p{margin:3px
 <aside class="panel imagePanel">
 <h2>Imagem-base</h2>
 <div id="drop" class="drop checker">
-<canvas id="base" width="512" height="512" hidden></canvas>
+<canvas id="base" width="192" height="192" hidden></canvas>
 <div id="placeholder"><strong>Adicione uma imagem</strong><p>Arraste o arquivo ou selecione abaixo.</p></div>
 </div>
 <label class="upload" for="file">Adicionar imagem</label><input id="file" type="file" accept="image/png,image/jpeg,image/webp,image/gif">
@@ -68,16 +68,16 @@ header{flex:none;padding:0 2px 12px}header h1{font-size:26px}header p{margin:3px
 </div></main>
 <script>
 const $=id=>document.getElementById(id);
-let palette=[],selected=-1,original=null,baseData=null,serial=0;
-const N=512,base=$('base'),ctx=base.getContext('2d',{willReadFrequently:true});
+let palette=[],selected=-1,original=null,baseData=null,previewData=null,serial=0;
+const N=192,base=$('base'),ctx=base.getContext('2d',{willReadFrequently:true});
 function loadImage(src){return new Promise((resolve,reject)=>{let im=new Image();im.onload=()=>resolve(im);im.onerror=reject;im.src=src})}
 async function loadSource(src){let id=++serial;try{let im=await loadImage(src);if(id!==serial)return;original=im;$('base').hidden=false;$('placeholder').hidden=true;refresh()}catch(e){$('status').textContent='Não foi possível abrir a imagem.'}}
 function hsl(r,g,b){r/=255;g/=255;b/=255;let max=Math.max(r,g,b),min=Math.min(r,g,b),d=max-min,l=(max+min)/2,h=0,s=0;if(d){s=d/(1-Math.abs(2*l-1));if(max===r)h=((g-b)/d)%6;else if(max===g)h=(b-r)/d+2;else h=(r-g)/d+4;h=(h*60+360)%360}return [h,s,l]}
 function rgb(h,s,l){let c=(1-Math.abs(2*l-1))*s,x=c*(1-Math.abs((h/60)%2-1)),m=l-c/2;let a=h<60?[c,x,0]:h<120?[x,c,0]:h<180?[0,c,x]:h<240?[0,x,c]:h<300?[x,0,c]:[c,0,x];return a.map(v=>Math.round((v+m)*255))}
 function removeBg(img,tol){let d=img.data,seen=new Uint8Array(N*N),q=new Int32Array(N*N),head=0,tail=0;let corners=[0,N-1,(N-1)*N,N*N-1].map(i=>Array.from(d.slice(i*4,i*4+3)));function add(i){if(i<0||i>=N*N||seen[i])return;seen[i]=1;let j=i*4;if(d[j+3]===0||corners.some(c=>Math.max(Math.abs(c[0]-d[j]),Math.abs(c[1]-d[j+1]),Math.abs(c[2]-d[j+2]))<=tol)){q[tail++]=i;d[j+3]=0}}for(let i=0;i<N;i++){add(i);add((N-1)*N+i);add(i*N);add(i*N+N-1)}while(head<tail){let i=q[head++],x=i%N;if(x>0)add(i-1);if(x<N-1)add(i+1);add(i-N);add(i+N)}}
-function refresh(){if(!original)return;ctx.clearRect(0,0,N,N);let k=Math.min(N/original.width,N/original.height)*Number($('scale').value)/100,w=original.width*k,h=original.height*k;ctx.drawImage(original,(N-w)/2,(N-h)/2,w,h);baseData=ctx.getImageData(0,0,N,N);if($('remove').checked){removeBg(baseData,Number($('tol').value));ctx.putImageData(baseData,0,0)}render()}
-function recolor(entry){
-let out=new ImageData(new Uint8ClampedArray(baseData.data),N,N),d=out.data;
+function refresh(){if(!original)return;ctx.clearRect(0,0,N,N);let k=Math.min(N/original.width,N/original.height)*Number($('scale').value)/100,w=original.width*k,h=original.height*k;ctx.drawImage(original,(N-w)/2,(N-h)/2,w,h);baseData=ctx.getImageData(0,0,N,N);if($('remove').checked){removeBg(baseData,Number($('tol').value));ctx.putImageData(baseData,0,0)}preparePreview();render()}
+function recolor(entry,data=baseData){
+let out=new ImageData(new Uint8ClampedArray(data.data),data.width,data.height),d=out.data,dim=data.width;
 let stops=entry.colors.map(hex=>{let n=parseInt(hex.slice(1),16);return [(n>>16)&255,(n>>8)&255,n&255]});
 let angle=entry.angle*Math.PI/180,dx=Math.cos(angle),dy=Math.sin(angle),span=Math.abs(dx)+Math.abs(dy),src=+$('source').value,range=+$('range').value,p=+$('strength').value/100,bright=+$('bright').value/100,all=$('mode').value==='all';
 for(let i=0;i<d.length;i+=4){
@@ -86,21 +86,41 @@ let [h,s,l]=hsl(d[i],d[i+1],d[i+2]),dist=Math.abs(((h-src+540)%360)-180);
 let weight=(all?1:Math.max(0,Math.min(1,(range-dist)/(range*.3)))*Math.min(1,Math.max(0,(s-.10)/.25)))*p;
 if(!weight)continue;
 let t=0;
-if(stops.length>1){let pixel=i/4,x=(pixel%N)/(N-1),y=Math.floor(pixel/N)/(N-1);t=Math.max(0,Math.min(1,.5+((x-.5)*dx+(y-.5)*dy)/span))*(stops.length-1)}
+if(stops.length>1){let pixel=i/4,x=(pixel%dim)/(dim-1),y=Math.floor(pixel/dim)/(dim-1);t=Math.max(0,Math.min(1,.5+((x-.5)*dx+(y-.5)*dy)/span))*(stops.length-1)}
 let k=Math.min(Math.floor(t),stops.length-1),f=t-k,a=stops[k],b=stops[Math.min(k+1,stops.length-1)];
 let target=hsl(a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f,a[2]+(b[2]-a[2])*f);
 let dh=((target[0]-h+540)%360)-180,nh=(h+dh*weight+360)%360,ns=s*(1-weight)+Math.min(1,target[1]*1.15)*weight,nl=Math.max(0,Math.min(1,l+bright*weight));
 let color=rgb(nh,ns,nl);d[i]=color[0];d[i+1]=color[1];d[i+2]=color[2];
 }return out}
-function renderCanvas(data){let c=document.createElement('canvas');c.width=c.height=N;c.getContext('2d').putImageData(data,0,0);return c}
+function renderCanvas(data){let c=document.createElement('canvas');c.width=data.width;c.height=data.height;c.getContext('2d').putImageData(data,0,0);return c}
 function resized(src,size){let c=document.createElement('canvas');c.width=c.height=size;let x=c.getContext('2d');x.imageSmoothingEnabled=true;x.imageSmoothingQuality='high';x.drawImage(src,0,0,size,size);return c}
+// Small previews keep the native color picker responsive while dragging.
+function preparePreview(){
+let c=resized(base,80);previewData=c.getContext('2d',{willReadFrequently:true}).getImageData(0,0,80,80)
+}
+const previewJobs=new Map();
+function updatePreview(i,quick){
+let entry=palette[i],card=$('cards').querySelector('[data-index="'+i+'"]');
+if(!entry||!card||!baseData)return;
+let src=renderCanvas(recolor(entry,quick&&previewData?previewData:baseData));
+card.querySelector('.preview').replaceChildren(resized(src,144));
+let sizes=card.querySelector('.sizes');sizes.replaceChildren();
+[18,36,72].forEach(size=>{let c=resized(src,size);c.style.width=size+'px';c.title=size+' × '+size;sizes.append(c)})
+}
+function queuePreview(i,finished=false){
+let job=previewJobs.get(i);
+if(finished){if(job){clearTimeout(job.timer);clearTimeout(job.final)}previewJobs.delete(i);updatePreview(i,false);return}
+if(!job){job={};previewJobs.set(i,job)}
+if(!job.timer)job.timer=setTimeout(()=>{job.timer=null;updatePreview(i,true)},100);
+clearTimeout(job.final);job.final=setTimeout(()=>queuePreview(i,true),350)
+}
 function render(){
 let cards=$('cards');cards.replaceChildren();$('count').textContent=palette.length+' '+(palette.length===1?'cor':'cores');
 $('zip').disabled=!baseData||!palette.length;$('single').disabled=!baseData||selected<0;
 if(!palette.length){let p=document.createElement('p');p.textContent=baseData?'Adicione uma cor ou mescla na paleta para criar a primeira variação.':'Adicione uma imagem-base para começar.';cards.append(p);return}
 if(!baseData)return;
 palette.forEach((entry,i)=>{
-let src=renderCanvas(recolor(entry)),card=document.createElement('div');card.className='card';if(i===selected)card.style.borderColor='#b79aff';
+let src=renderCanvas(recolor(entry)),card=document.createElement('div');card.className='card';card.dataset.index=i;if(i===selected)card.style.borderColor='#b79aff';
 let pv=document.createElement('div');pv.className='preview checker';pv.append(resized(src,144));card.append(pv);
 let title=document.createElement('div');title.className='name';title.textContent=entry.name;card.append(title);
 let sizes=document.createElement('div');sizes.className='sizes';[18,36,72].forEach(s=>{let c=resized(src,s);c.style.width=s+'px';c.title=s+' × '+s;sizes.append(c)});card.append(sizes);
@@ -112,11 +132,11 @@ if(!palette.length){let p=document.createElement('p');p.className='small';p.text
 palette.forEach((entry,i)=>{
 let block=document.createElement('div');block.className='swatchBlock';
 let row=document.createElement('div');row.className='swatch';
-let nameEl=document.createElement('input');nameEl.type='text';nameEl.value=entry.name;nameEl.setAttribute('aria-label','Nome da variação');nameEl.oninput=()=>{entry.name=nameEl.value;render()};nameEl.onchange=()=>{entry.name=nameEl.value.trim()||'Cor '+(i+1);nameEl.value=entry.name;render()};
+let nameEl=document.createElement('input');nameEl.type='text';nameEl.value=entry.name;nameEl.setAttribute('aria-label','Nome da variação');nameEl.oninput=()=>{entry.name=nameEl.value;let title=$('cards').querySelector('[data-index="'+i+'"] .name');if(title)title.textContent=entry.name};nameEl.onchange=()=>{entry.name=nameEl.value.trim()||'Cor '+(i+1);nameEl.value=entry.name;let title=$('cards').querySelector('[data-index="'+i+'"] .name');if(title)title.textContent=entry.name};
 let del=document.createElement('button');del.textContent='×';del.title='Remover';del.onclick=()=>{palette.splice(i,1);selected=palette.length?Math.max(0,Math.min(selected>i?selected-1:selected,palette.length-1)):-1;swatches();render()};
 row.append(nameEl,del);block.append(row);
 let colors=document.createElement('div');colors.className='row';
-entry.colors.forEach((hex,j)=>{let c=document.createElement('input');c.type='color';c.value=hex;c.title='Cor '+(j+1);c.oninput=()=>{entry.colors[j]=c.value;render()};colors.append(c)});
+entry.colors.forEach((hex,j)=>{let c=document.createElement('input');c.type='color';c.value=hex;c.title='Cor '+(j+1);c.oninput=()=>{entry.colors[j]=c.value;queuePreview(i)};c.onchange=()=>{entry.colors[j]=c.value;queuePreview(i,true)};colors.append(c)});
 if(entry.colors.length<3&&entry.colors.length>1){let add=document.createElement('button');add.textContent='+ Tom';add.onclick=()=>{entry.colors.push('#ffffff');swatches();render()};colors.append(add)}
 if(entry.colors.length===3){let rem=document.createElement('button');rem.textContent='− Tom';rem.onclick=()=>{entry.colors.pop();swatches();render()};colors.append(rem)}
 block.append(colors);
@@ -131,7 +151,7 @@ let timer;function schedule(fn){clearTimeout(timer);timer=setTimeout(fn,130)}
 $('remove').onchange=refresh;$('mode').onchange=render;
 $('add').onclick=()=>addEntry(false);
 $('mix').onclick=()=>addEntry(true);
-$('reset').onclick=()=>{serial++;original=null;baseData=null;ctx.clearRect(0,0,N,N);$('base').hidden=true;$('placeholder').hidden=false;$('remove').checked=false;$('scale').value=100;$('scaleVal').textContent='100%';$('file').value='';$('fileName').textContent='PNG, JPG ou WebP';$('status').textContent='';render()};
+$('reset').onclick=()=>{serial++;original=null;baseData=null;previewData=null;ctx.clearRect(0,0,N,N);$('base').hidden=true;$('placeholder').hidden=false;$('remove').checked=false;$('scale').value=100;$('scaleVal').textContent='100%';$('file').value='';$('fileName').textContent='PNG, JPG ou WebP';$('status').textContent='';render()};
 function fileLoad(f){if(!f)return;if(!f.type.startsWith('image/')){$('status').textContent='Escolha uma imagem.';return}let url=URL.createObjectURL(f);$('fileName').textContent=f.name;$('remove').checked=false;loadSource(url).finally(()=>URL.revokeObjectURL(url))}
 $('file').onchange=e=>fileLoad(e.target.files[0]);let drop=$('drop');['dragenter','dragover'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('over')}));['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove('over')}));drop.addEventListener('drop',e=>fileLoad(e.dataTransfer.files[0]));
 function png(c){return new Promise((resolve,reject)=>c.toBlob(b=>b?resolve(b):reject(Error('Falha no PNG')),'image/png'))}
